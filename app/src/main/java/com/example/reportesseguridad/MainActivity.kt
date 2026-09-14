@@ -46,15 +46,16 @@ class TareasArea {
 }
 
 val listaAreas = listOf(
-    "Gerencia General", "Gerencia Administrativa", "Asesoria Corporativa", "Administración Comercial", 
-    "Secretaría", "Pasillo Gerencias", "Contabilidad", "Recursos Humanos", "Jefatura Comercial", 
-    "Comercial Ejecutivo", "Comercial Operativo", "Sala De Reuniones", "Recepción", "Pasillo De Acceso Al Estudio", 
-    "Estudio", "Cabina De Sonido", "Control Central", "Control De Emisión", "Sala De Racks", "Sala De Prensa", 
+    "Gerencia General", "Gerencia Administrativa", "Centro De Inteligencia", "Secretaria Gerencia", 
+    "Pasillo Gerencias", "Contabilidad", "Recursos Humanos", "Jefatura Comercial", "Departamento Comercial", 
+    "Sala De Reuniones Gerencia", "Recepción", "Pasillo De Acceso Al Estudio", "Estudio 1", "Estudio 2", 
+    "Cabina De Sonido", "Control Central", "Control De Emisión", "Sala De Racks", "Sala De Prensa", 
     "Producción Adtd", "Producción Ad", "Producción Deportes", "Sala De Reuniones Prensa", "Gerencia De Prensa", 
     "Área Común", "Almacen Escenografía", "Oficina Aev", "Maquillaje", "Jefatura Digital", "Digital", 
-    "Depósito Erds", "Producción Erds", "Oficina Erds", "Técnica", "Sistemas", "Cocina", "Comedor", 
-    "Pasillo Piso 5", "Cabina Rqp", "Estudio Rqp", "Almacen Adtd", "Almacen Técnica", "Vestuario", 
-    "Almacen Administración", "Producción", "Programación", "Promoción"
+    "Depósito Erds", "Producción Erds", "Oficina Erds", "Técnica", "Sala De Cámaras", "Gerencia Tecnica", 
+    "Laboratorio Tecnica", "Jefatura Operaciones", "Sistemas", "Data Center", "Jefatura Sistemas", 
+    "Cocina", "Comedor", "Pasillo Piso 5", "Cabina Rqp", "Estudio Rqp", "Almacen Adtd", "Almacen Técnica", 
+    "Vestuario", "Almacen Administración", "Producción", "Programación", "Promoción"
 )
 
 @Composable
@@ -218,7 +219,7 @@ fun isOnCorrectNetwork(): Boolean {
             for (addr in addrs) {
                 if (!addr.isLoopbackAddress && addr is Inet4Address) {
                     val ip = addr.hostAddress
-                    if (ip != null && ip.startsWith("192.168.233.")) {
+                    if (ip != null && ip.startsWith("192.168.1.")) {
                         return true
                     }
                 }
