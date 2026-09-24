@@ -23,8 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.sql.DriverManager
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,7 +34,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         
         val syncRequest = PeriodicWorkRequestBuilder<SyncWorker>(15, java.util.concurrent.TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("SyncReportes", ExistingPeriodicWorkPolicy.KEEP, syncRequest)
 
@@ -62,10 +59,9 @@ class MainActivity : ComponentActivity() {
 }
 
 class TareasArea {
-    var equiposApagados by mutableStateOf(false)
-    var garrafasGas by mutableStateOf(false)
-    var lucesAmbiente by mutableStateOf(false)
-    var lucesApagadas by mutableStateOf(false)
+    var equipos by mutableStateOf(true)
+    var garrafas by mutableStateOf(true)
+    var lucesAmbiente by mutableStateOf(true)
 }
 
 val listaAreas = listOf(
@@ -104,125 +100,182 @@ fun ReportApp() {
     var yaLlenado by remember { mutableStateOf(prefs.getBoolean("llenado_$today", false)) }
     var hayPendiente by remember { mutableStateOf(prefs.getString("pendiente", null) != null) }
 
-    if (yaLlenado) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.logo_rebo),
-                contentDescription = "Logo REBO",
-                modifier = Modifier.size(150.dp).padding(bottom = 24.dp)
-            )
-            if (hayPendiente) {
-                Text(
-                    "✅ Se completó localmente.\n\nEl reporte se enviará en segundo plano cuando el dispositivo se conecte a la red.", 
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            } else {
-                Text(
-                    "✅ El reporte de hoy ($today) ya fue completado y enviado.", 
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
-        }
-        return
-    }
+    var tabIndex by remember { mutableStateOf(0) }
+    val tabs = listOf("Reporte", "Info")
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.logo_rebo),
-                            contentDescription = "Logo REBO",
-                            modifier = Modifier.height(36.dp).padding(end = 8.dp)
-                        )
-                        Text("REBO Seguridad") 
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                actions = {
-                    TextButton(onClick = { 
-                        if (verificador.isBlank()) {
-                            Toast.makeText(context, "Falta el nombre", Toast.LENGTH_SHORT).show()
-                        } else {
-                            showConfirmDialog = true
+            Column {
+                TopAppBar(
+                    title = { 
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.logo_rebo),
+                                contentDescription = "Logo REBO",
+                                modifier = Modifier.height(36.dp).padding(end = 8.dp)
+                            )
+                            Text("REBO Seguridad") 
                         }
-                    }) {
-                        Text("ENVIAR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    actions = {
+                        if (tabIndex == 0 && !yaLlenado) {
+                            TextButton(onClick = { 
+                                if (verificador.isBlank()) {
+                                    Toast.makeText(context, "Falta el nombre", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    showConfirmDialog = true
+                                }
+                            }) {
+                                Text("ENVIAR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+                            }
+                        }
+                    }
+                )
+                TabRow(
+                    selectedTabIndex = tabIndex,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        Tab(
+                            selected = tabIndex == index,
+                            onClick = { tabIndex = index },
+                            text = { Text(title) }
+                        )
                     }
                 }
-            )
+            }
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                OutlinedTextField(
-                    value = verificador,
-                    onValueChange = { verificador = it },
-                    label = { Text("Nombre del Verificador") },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-                )
-            }
-
-            items(listaAreas, key = { it }) { area ->
-                val estado = estados[area]!!
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        if (tabIndex == 0) {
+            if (yaLlenado) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(area, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+                    Image(
+                        painter = painterResource(id = R.drawable.logo_rebo),
+                        contentDescription = "Logo REBO",
+                        modifier = Modifier.size(150.dp).padding(bottom = 24.dp)
+                    )
+                    if (hayPendiente) {
+                        Text(
+                            "✅ Se completó localmente.\n\nEl reporte se enviará en segundo plano cuando el dispositivo se conecte a la red.", 
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    } else {
+                        Text(
+                            "✅ El reporte de hoy ($today) ya fue completado y enviado.", 
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .imePadding(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Text(
+                                text = "💡 Todo está marcado como correcto por defecto. Solo desmarca las casillas donde haya alguna observación o problema.",
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = verificador,
+                            onValueChange = { verificador = it },
+                            label = { Text("Nombre del Verificador") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    items(listaAreas, key = { it }) { area ->
+                        val estado = estados[area]!!
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(area, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+                                
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = estado.equipos, onCheckedChange = { estado.equipos = it })
+                                    Text("Equipos")
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = estado.lucesAmbiente, onCheckedChange = { estado.lucesAmbiente = it })
+                                    Text("Luces de ambiente")
+                                }
+                                if (area == "Estudio 1" || area == "Estudio 2" || area == "Cocina" || area == "Depósito Erds") {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = estado.garrafas, onCheckedChange = { estado.garrafas = it })
+                                        Text("Garrafas")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = observaciones,
+                            onValueChange = { observaciones = it },
+                            label = { Text("Observaciones Generales") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                        )
                         
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = estado.equiposApagados, onCheckedChange = { estado.equiposApagados = it })
-                            Text("Equipos apagados")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = estado.garrafasGas, onCheckedChange = { estado.garrafasGas = it })
-                            Text("Garrafas de gas")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = estado.lucesAmbiente, onCheckedChange = { estado.lucesAmbiente = it })
-                            Text("Luces ambiente")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = estado.lucesApagadas, onCheckedChange = { estado.lucesApagadas = it })
-                            Text("Luces apagadas")
+                        if (isLoading) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                            }
                         }
                     }
                 }
             }
-
-            item {
-                OutlinedTextField(
-                    value = observaciones,
-                    onValueChange = { observaciones = it },
-                    label = { Text("Observaciones Generales") },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
-                )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(16.dp)
+            ) {
+                Text("Instrucciones de Uso", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.height(16.dp))
                 
-                if (isLoading) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                    }
-                }
+                Text("✅ Todo OK por defecto", style = MaterialTheme.typography.titleMedium)
+                Text("Todas las casillas (Equipos, Luces, Garrafas) inician marcadas, asumiendo que todo está en orden.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Text("❌ Solo desmarca si hay problemas", style = MaterialTheme.typography.titleMedium)
+                Text("Si encuentras luces encendidas que no deberían, o equipos encendidos/fuera de lugar, desmarca la casilla en el área correspondiente.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Text("🔥 Garrafas", style = MaterialTheme.typography.titleMedium)
+                Text("El parámetro de Garrafas solo se evalúa en: Estudio 1, Estudio 2, Cocina y Depósito Erds.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Text("💾 Envío de Reporte", style = MaterialTheme.typography.titleMedium)
+                Text("Una vez completado, ingresa tu nombre y envía. Si no tienes conexión a internet, el reporte se guardará en el dispositivo y se enviará automáticamente en cuanto haya conexión.", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -240,13 +293,15 @@ fun ReportApp() {
                     val json = JSONObject().apply {
                         put("verificador", verificador)
                         put("observaciones", observaciones)
+                        put("dispositivo", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
                         val areasJson = JSONObject()
                         estados.forEach { (nombre, estado) ->
                             val obj = JSONObject().apply {
-                                put("equipos_apagados", estado.equiposApagados)
-                                put("garrafas_gas", estado.garrafasGas)
+                                put("equipos", estado.equipos)
                                 put("luces_ambiente", estado.lucesAmbiente)
-                                put("luces_apagadas", estado.lucesApagadas)
+                                if (nombre == "Estudio 1" || nombre == "Estudio 2" || nombre == "Cocina" || nombre == "Depósito Erds") {
+                                    put("garrafas", estado.garrafas)
+                                }
                             }
                             areasJson.put(nombre.lowercase().replace(" ", "_"), obj)
                         }
@@ -254,7 +309,10 @@ fun ReportApp() {
                     }
                     
                     coroutineScope.launch {
-                        val guardado = attemptSave(context, json.toString()) {}
+                        var errorMsg = ""
+                        val guardado = attemptSave(context, json.toString()) { err ->
+                            errorMsg = err
+                        }
                         isLoading = false
                         if (guardado) {
                             prefs.edit().putBoolean("llenado_$today", true).apply()
@@ -268,13 +326,21 @@ fun ReportApp() {
                             yaLlenado = true
                             hayPendiente = true
                             
-                            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                             val syncReq = OneTimeWorkRequestBuilder<SyncWorker>()
-                                .setConstraints(constraints)
                                 .build()
                             WorkManager.getInstance(context).enqueueUniqueWork("OfflineSync", ExistingWorkPolicy.REPLACE, syncReq)
                             
-                            Toast.makeText(context, "Guardado Localmente", Toast.LENGTH_LONG).show()
+                            launch(Dispatchers.Main) {
+                                // Muestra un Toast dependiendo de si el error fue por falta de red o un fallo en la DB.
+                                val msg = if (errorMsg.contains("Fuera de la red")) {
+                                    "Guardado Localmente (Sin Red)"
+                                } else if (errorMsg.isNotBlank()) {
+                                    "Fallo DB: $errorMsg (Guardado Localmente)"
+                                } else {
+                                    "Guardado Localmente"
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 }) {
@@ -290,13 +356,12 @@ fun ReportApp() {
     }
 }
 
-// Background Worker para sincronización constante
 class SyncWorker(appContext: Context, workerParams: WorkerParameters) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("ReportesPrefs", Context.MODE_PRIVATE)
         val pendiente = prefs.getString("pendiente", null) ?: return Result.success()
         
-        if (isNetworkAvailable(applicationContext)) {
+        if (isInOfficeNetwork(applicationContext)) {
             val exito = attemptSave(applicationContext, pendiente) {}
             if (exito) {
                 prefs.edit().remove("pendiente").apply()
@@ -308,14 +373,27 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) : Coroutin
 }
 
 suspend fun attemptSave(context: Context, jsonPayload: String, onLog: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
-    if (!isNetworkAvailable(context)) {
+    if (!isInOfficeNetwork(context)) {
         onLog("Fuera de la red de la oficina. Guardado en dispositivo.")
         return@withContext false
     }
-    
+
+    val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        var wifiNetwork: android.net.Network? = null
+        for (network in connectivityManager.allNetworks) {
+            val capabilities = connectivityManager.getNetworkCapabilities(network)
+            if (capabilities != null && capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                wifiNetwork = network
+                break
+            }
+        }
+        connectivityManager.bindProcessToNetwork(wifiNetwork)
+    }
+
     try {
         Class.forName("org.postgresql.Driver")
-        val url = "jdbc:postgresql://192.168.1.4:5432/Bolinet"
+        val url = "jdbc:postgresql://192.168.233.165:5432/Bolinet"
         val props = java.util.Properties()
         props.setProperty("user", "postgres")
         props.setProperty("password", "qwerty123")
@@ -323,12 +401,13 @@ suspend fun attemptSave(context: Context, jsonPayload: String, onLog: (String) -
         props.setProperty("socketTimeout", "3")
         
         val conn = DriverManager.getConnection(url, props)
-        val stmt = conn.prepareStatement("INSERT INTO reporte_diario (fecha, verificador, checklist, observaciones) VALUES (CURRENT_DATE, ?, ?::jsonb, ?)")
+        val stmt = conn.prepareStatement("INSERT INTO reporte_diario (fecha, verificador, checklist, observaciones, dispositivo) VALUES (CURRENT_DATE, ?, ?::jsonb, ?, ?)")
         
         val json = JSONObject(jsonPayload)
         stmt.setString(1, json.getString("verificador"))
         stmt.setString(2, json.getJSONObject("areas").toString())
         stmt.setString(3, json.optString("observaciones", ""))
+        stmt.setString(4, json.optString("dispositivo", android.os.Build.MODEL))
         
         val rows = stmt.executeUpdate()
         stmt.close()
@@ -338,11 +417,32 @@ suspend fun attemptSave(context: Context, jsonPayload: String, onLog: (String) -
         e.printStackTrace()
         onLog("Error DB: ${e.message}")
         return@withContext false
+    } finally {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            connectivityManager.bindProcessToNetwork(null)
+        }
     }
 }
 
-fun isNetworkAvailable(context: Context): Boolean {
-    val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-    val activeNetworkInfo = connectivityManager.activeNetworkInfo
-    return activeNetworkInfo != null && activeNetworkInfo.isConnected
+fun isInOfficeNetwork(context: Context): Boolean {
+    try {
+        val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+        while (interfaces.hasMoreElements()) {
+            val networkInterface = interfaces.nextElement()
+            val addresses = networkInterface.inetAddresses
+            while (addresses.hasMoreElements()) {
+                val address = addresses.nextElement()
+                if (!address.isLoopbackAddress && address is java.net.Inet4Address) {
+                    val ip = address.hostAddress
+                    // Permitir el rango de la oficina o el del emulador (10.0.2.x) para seguir probando
+                    if (ip != null && (ip.startsWith("192.168.233.") || ip.startsWith("10.0.2."))) {
+                        return true
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+    return false
 }
