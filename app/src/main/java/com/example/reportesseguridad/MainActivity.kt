@@ -33,7 +33,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
         val syncRequest = PeriodicWorkRequestBuilder<SyncWorker>(15, java.util.concurrent.TimeUnit.MINUTES)
+            .setConstraints(constraints)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("SyncReportes", ExistingPeriodicWorkPolicy.KEEP, syncRequest)
 
@@ -99,6 +103,18 @@ fun ReportApp() {
 
     var yaLlenado by remember { mutableStateOf(prefs.getBoolean("llenado_$today", false)) }
     var hayPendiente by remember { mutableStateOf(prefs.getString("pendiente", null) != null) }
+
+    DisposableEffect(Unit) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+            if (key == "pendiente") {
+                hayPendiente = sharedPreferences.getString("pendiente", null) != null
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
 
     var tabIndex by remember { mutableStateOf(0) }
     val tabs = listOf("Reporte", "Info")
@@ -326,7 +342,11 @@ fun ReportApp() {
                             yaLlenado = true
                             hayPendiente = true
                             
+                            val constraints = Constraints.Builder()
+                                .setRequiredNetworkType(NetworkType.CONNECTED)
+                                .build()
                             val syncReq = OneTimeWorkRequestBuilder<SyncWorker>()
+                                .setConstraints(constraints)
                                 .build()
                             WorkManager.getInstance(context).enqueueUniqueWork("OfflineSync", ExistingWorkPolicy.REPLACE, syncReq)
                             
